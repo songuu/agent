@@ -46,6 +46,9 @@ jobs:
           echo "BASE_PATH=/agent-build/" >> "$GITHUB_ENV"
           echo "VERIFY_SCHEME=https" >> "$GITHUB_ENV"
           echo "DEMO_RUNNER_BASE_URL=/agent-build/api/demo-runner" >> "$GITHUB_ENV"
+          echo "PG_CONTAINER=agent-build-postgres" >> "$GITHUB_ENV"
+          echo "PG_DATABASE=agent_build" >> "$GITHUB_ENV"
+          echo "PG_WRITER_USER=agent_build_writer" >> "$GITHUB_ENV"
 
       - name: Validate required secrets
         env:
@@ -94,6 +97,7 @@ jobs:
           pnpm notion:typecheck
           pnpm content:migrate:mysql:typecheck
           pnpm content:migrate:mysql:test
+          npx tsx --test knowledge-graph/data/interview-questions.test.mts
           npx tsx knowledge-graph/data/visuals.test.mts
           npx tsx knowledge-graph/generate.test.mts
           pnpm agent:trends:test
@@ -151,9 +155,15 @@ jobs:
           set -euo pipefail
           archive="${RUNNER_TEMP}/agent-build-site-${GITHUB_SHA}.tgz"
           tar -czf "${archive}" .vitepress/dist
+          test -s supabase/seed/interview_questions.sql
+          expected_seed_rows="$(sed -n 's/^-- Rows: \([0-9][0-9]*\).*/\1/p' supabase/seed/interview_questions.sql | head -n 1 | tr -d '\r')"
+          test -n "${expected_seed_rows}"
           echo "ARCHIVE=${archive}" >> "$GITHUB_ENV"
           echo "REMOTE_ARCHIVE=/tmp/agent-build-site-${GITHUB_SHA}.tgz" >> "$GITHUB_ENV"
           echo "REMOTE_RELEASE=${RELEASE_ROOT}/agent-build-site-${GITHUB_SHA}" >> "$GITHUB_ENV"
+          echo "INTERVIEW_SEED_FILE=supabase/seed/interview_questions.sql" >> "$GITHUB_ENV"
+          echo "REMOTE_INTERVIEW_SEED=/tmp/agent-build-interview-seed-${GITHUB_SHA}.sql" >> "$GITHUB_ENV"
+          echo "EXPECTED_SEED_ROWS=${expected_seed_rows}" >> "$GITHUB_ENV"
 
       - name: Configure SSH
         run: |
@@ -215,19 +225,55 @@ jobs:
           echo "FILE_COUNT=${file_count}"
           REMOTE_SCRIPT
 
+      - name: Sync interview_questions to PostgreSQL
+        run: |
+          set -euo pipefail
+          scp -i ~/.ssh/agent_build_deploy_key -o BatchMode=yes \
+            "${INTERVIEW_SEED_FILE}" \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_INTERVIEW_SEED}"
+          ssh -i ~/.ssh/agent_build_deploy_key -o BatchMode=yes \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "REMOTE_INTERVIEW_SEED='${REMOTE_INTERVIEW_SEED}' PG_CONTAINER='${PG_CONTAINER}' PG_DATABASE='${PG_DATABASE}' PG_WRITER_USER='${PG_WRITER_USER}' EXPECTED_SEED_ROWS='${EXPECTED_SEED_ROWS}' bash -s" <<'PG_SYNC_SCRIPT'
+          set -euo pipefail
+          trap 'rm -f "${REMOTE_INTERVIEW_SEED}"' EXIT
+
+          test -s "${REMOTE_INTERVIEW_SEED}"
+          running="$(docker inspect -f '{{.State.Running}}' "${PG_CONTAINER}" 2>/dev/null || true)"
+          if [ "${running}" != "true" ]; then
+            echo "ERROR: PostgreSQL container '${PG_CONTAINER}' is not running (state=${running:-missing})" >&2
+            exit 1
+          fi
+
+          # Pure idempotent upsert (ON CONFLICT (slug) DO UPDATE); preserves rows written by codefather-interview-sync.
+          docker exec -i "${PG_CONTAINER}" sh -eu -c '
+            test -s /run/secrets/agent_build_writer_password
+            PGPASSWORD="$(cat /run/secrets/agent_build_writer_password)" \
+              psql -h 127.0.0.1 -U "$1" -d "$2" -v ON_ERROR_STOP=1 --single-transaction -f -
+          ' _ "${PG_WRITER_USER}" "${PG_DATABASE}" < "${REMOTE_INTERVIEW_SEED}"
+
+          pg_count="$(docker exec "${PG_CONTAINER}" sh -eu -c '
+            PGPASSWORD="$(cat /run/secrets/agent_build_writer_password)" \
+              psql -h 127.0.0.1 -U "$1" -d "$2" -At -v ON_ERROR_STOP=1 \
+              -c "SELECT count(*) FROM public.interview_questions;"
+          ' _ "${PG_WRITER_USER}" "${PG_DATABASE}")"
+          echo "PG_INTERVIEW_QUESTIONS_COUNT=${pg_count} (seed_rows=${EXPECTED_SEED_ROWS})"
+          test "${pg_count}" -ge "${EXPECTED_SEED_ROWS}"
+          PG_SYNC_SCRIPT
+
       - name: Verify production
         run: |
           set -euo pipefail
-          # 1) 远端 loopback：绕过公网 DNS，确认 nginx Host/path 能读到 current symlink 指向的新静态站。
+          # 1) 远端 loopback：绕过公网 DNS，确认 nginx Host/path 能读到 current symlink 指向的新静态站与 Content API。
           ssh -i ~/.ssh/agent_build_deploy_key -o BatchMode=yes \
             "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "DOMAIN='${DOMAIN}' BASE_PATH='${BASE_PATH}' VERIFY_SCHEME='${VERIFY_SCHEME}' bash -s" <<'VERIFY_SCRIPT'
+            "DOMAIN='${DOMAIN}' BASE_PATH='${BASE_PATH}' VERIFY_SCHEME='${VERIFY_SCHEME}' EXPECTED_SEED_ROWS='${EXPECTED_SEED_ROWS}' bash -s" <<'VERIFY_SCRIPT'
           set -euo pipefail
           paths=(
             ""
             "lessons/04-the-agent-loop/"
             "lessons/07-short-term-memory/"
             "rag-advanced/02-hybrid-search/"
+            "interview/"
           )
           for path in "${paths[@]}"; do
             code="$(curl -sk -o /dev/null -w '%{http_code}' -H "Host:${DOMAIN}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}${path}")"
@@ -237,10 +283,23 @@ jobs:
           loop_scene="$(curl -sk -H "Host:${DOMAIN}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}lessons/04-the-agent-loop/" | grep -c concept-visual-canvas--loop || true)"
           echo "loop_scene=${loop_scene}"
           test "${loop_scene}" != "0"
+
+          interviews_api_body="$(curl -sk --fail -H "Host:${DOMAIN}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}api/content/v1/interviews?fields=slug&limit=1&count=exact")"
+          printf '%s' "${interviews_api_body}" | node -e '
+            const expectedMin = Number(process.argv[1]);
+            const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (!Array.isArray(data.items) || data.items.length < 1) {
+              throw new Error("Content API interviews returned no items");
+            }
+            if (typeof data.totalCount !== "number" || data.totalCount < expectedMin) {
+              throw new Error(`Content API interviews totalCount=${data.totalCount} < expectedMin=${expectedMin}`);
+            }
+            console.log(`loopback content-api interviews verified: totalCount=${data.totalCount}, sample=${data.items[0].slug}`);
+          ' "${EXPECTED_SEED_ROWS}"
           VERIFY_SCRIPT
 
           # 2) 公网 HTTPS：对齐 AICrew，确认公开入口可达。
-          for path in /agent-build/ /agent-build/lessons/04-the-agent-loop/ /agent-build/rag-advanced/02-hybrid-search/; do
+          for path in /agent-build/ /agent-build/lessons/04-the-agent-loop/ /agent-build/rag-advanced/02-hybrid-search/ /agent-build/interview/; do
             code="$(curl -k -L -s -o /dev/null -w '%{http_code}' "https://${DOMAIN}${path}")"
             echo "public https://${DOMAIN}${path} -> ${code}"
             test "${code}" = "200"
