@@ -39,6 +39,7 @@ function toRows(): ContentRow[] {
       rationale: q.rationale ?? null,
       plainTextDescription: q.summaryExcerpt ?? null,
       faqList: q.faqList ?? null,
+      ...(q.contentMarkdown ? { contentMarkdown: q.contentMarkdown } : {}),
     },
   }));
 }

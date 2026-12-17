@@ -84,7 +84,13 @@ const renderedSlugByRoot = new WeakMap<HTMLElement, string | null>();
 const requestVersionByRoot = new WeakMap<HTMLElement, number>();
 const answerRefreshControllerByRoot = new WeakMap<HTMLElement, AbortController>();
 const LOCAL_QUESTION_BY_SLUG = new Map(INTERVIEW_QUESTIONS.map((question) => [question.slug, question]));
-const CATEGORY_BY_LABEL = new Map(INTERVIEW_QUESTIONS.map((question) => [question.categoryLabel, question.category]));
+const CATEGORY_BY_LABEL = new Map<string, (typeof INTERVIEW_QUESTIONS)[number]["category"]>([
+  ["原理类", "principle"],
+  ["工程类", "engineering"],
+  ["项目深挖类", "project"],
+  ["终极面试", "ultimate"],
+  ...INTERVIEW_QUESTIONS.map((question) => [question.categoryLabel, question.category] as const),
+]);
 const INTERVIEW_LOCATION_CHANGE_EVENT = "agent-build:interview-locationchange";
 let locationSyncInstalled = false;
 
@@ -181,7 +187,12 @@ function render(root: HTMLElement, row: InterviewDetailRow): void {
   const displayRationale = resolveInterviewDisplayRationale(remoteRationale, localFallback?.rationale ?? "");
   const faqList = remoteFaqList.length > 0 ? remoteFaqList : (localFallback?.faqList ?? []);
   const answerVariants = answerVariantValue(metadata.answerVariants, faqList, summary);
-  const contentSections = contentSectionValue(metadata.contentSections, metadata.contentMarkdown, displayRationale, summary);
+  const contentSections = contentSectionValue(
+    metadata.contentSections,
+    metadata.contentMarkdown ?? localFallback?.contentMarkdown,
+    displayRationale,
+    summary,
+  );
   const url = firstString(metadata.sourceUrls) || localFallback?.sourceUrls?.[0] || "";
   const sourceTitle =
     firstString(metadata.sourceTitles) ||
@@ -288,7 +299,7 @@ function buildInterviewParagraphs(input: {
 
 function defaultDifficultyLabel(categoryLabel: string): string {
   if (categoryLabel === "原理类") return "简单";
-  if (categoryLabel === "项目深挖类") return "复杂";
+  if (categoryLabel === "项目深挖类" || categoryLabel === "终极面试") return "复杂";
   if (categoryLabel === "工程类") return "中等";
   return "";
 }

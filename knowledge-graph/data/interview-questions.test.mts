@@ -7,10 +7,18 @@ import { INTERVIEW_QUESTIONS } from "./interview-questions.ts";
 
 const BASELINE_COUNT = 233;
 const EXPECTED_ADDITION_COUNT = 135;
-const EXPECTED_TOTAL_COUNT = BASELINE_COUNT + EXPECTED_ADDITION_COUNT;
+const CURATED_ADDITIONS = INTERVIEW_QUESTIONS.slice(BASELINE_COUNT).filter(
+  (question) => question.category !== "ultimate",
+);
+const ULTIMATE_ADDITIONS = INTERVIEW_QUESTIONS.slice(BASELINE_COUNT).filter(
+  (question) => question.category === "ultimate",
+);
+const EXPECTED_TOTAL_COUNT =
+  BASELINE_COUNT + EXPECTED_ADDITION_COUNT + ULTIMATE_ADDITIONS.length;
 const WORKSPACE_ROOT = join(import.meta.dirname, "..", "..");
 const OFFICIAL_SOURCE_HOSTS = new Set([
   "a2a-protocol.org",
+  "app.notion.com",
   "arxiv.org",
   "cdn.openai.com",
   "developers.cloudflare.com",
@@ -27,6 +35,7 @@ const OFFICIAL_SOURCE_HOSTS = new Set([
   "opentelemetry.io",
   "platform.openai.com",
   "www.anthropic.com",
+  "www.notion.so",
 ]);
 
 function normalizeQuestion(question: string): string {
@@ -70,6 +79,7 @@ test("difficulty defaults are stable and the curated additions are balanced", ()
     principle: "simple",
     engineering: "medium",
     project: "complex",
+    ultimate: "complex",
   } as const;
 
   for (const question of INTERVIEW_QUESTIONS.slice(0, BASELINE_COUNT)) {
@@ -81,13 +91,12 @@ test("difficulty defaults are stable and the curated additions are balanced", ()
     assert.ok(question.difficultyLabel.trim());
   }
 
-  const additions = INTERVIEW_QUESTIONS.slice(BASELINE_COUNT);
-  assert.equal(additions.length, EXPECTED_ADDITION_COUNT);
+  assert.equal(CURATED_ADDITIONS.length, EXPECTED_ADDITION_COUNT);
   assert.deepEqual(
     Object.fromEntries(
       ["simple", "medium", "complex"].map((difficulty) => [
         difficulty,
-        additions.filter((question) => question.difficulty === difficulty)
+        CURATED_ADDITIONS.filter((question) => question.difficulty === difficulty)
           .length,
       ]),
     ),
@@ -97,11 +106,16 @@ test("difficulty defaults are stable and the curated additions are balanced", ()
     Object.fromEntries(
       ["principle", "engineering", "project"].map((category) => [
         category,
-        additions.filter((question) => question.category === category).length,
+        CURATED_ADDITIONS.filter((question) => question.category === category).length,
       ]),
     ),
     { principle: 50, engineering: 33, project: 52 },
   );
+
+  for (const question of ULTIMATE_ADDITIONS) {
+    assert.equal(question.category, "ultimate");
+    assert.equal(question.categoryLabel, "终极面试", `${question.slug} ultimate label`);
+  }
 
   for (const difficulty of ["simple", "medium", "complex"] as const) {
     assert.ok(
@@ -112,7 +126,7 @@ test("difficulty defaults are stable and the curated additions are balanced", ()
 });
 
 test("the curated additions use traceable primary sources", () => {
-  for (const question of INTERVIEW_QUESTIONS.slice(BASELINE_COUNT)) {
+  for (const question of CURATED_ADDITIONS) {
     assert.match(question.confidence ?? "", /^(high|medium)$/, `${question.slug} confidence`);
     assert.ok(question.sourceTitles.length > 0, `${question.slug} source title`);
     assert.ok(question.sourceUrls.length > 0, `${question.slug} source URL`);
@@ -146,6 +160,25 @@ test("the curated additions use traceable primary sources", () => {
     const allSourcesAreArxiv = question.sourceUrls.every((sourceUrl) => new URL(sourceUrl).hostname === "arxiv.org");
     if (!allSourcesAreArxiv) {
       assert.equal(question.confidence, "high", `${question.slug} official release confidence`);
+    }
+  }
+
+  for (const question of ULTIMATE_ADDITIONS) {
+    assert.ok(question.sourceTitles.length > 0, `${question.slug} source title`);
+    assert.ok(question.sourceUrls.length > 0, `${question.slug} source URL`);
+    assert.equal(
+      question.sourceTitles.length,
+      question.sourceUrls.length,
+      `${question.slug} source title/URL pairing`,
+    );
+    assert.doesNotMatch(
+      question.summaryExcerpt ?? "",
+      /^本题(?:来自|覆盖|对应)/,
+      `${question.slug} summary must be an answer, not a selection rationale`,
+    );
+    for (const sourceUrl of question.sourceUrls) {
+      const url = new URL(sourceUrl);
+      assert.equal(url.protocol, "https:", `${question.slug} source protocol`);
     }
   }
 

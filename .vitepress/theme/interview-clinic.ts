@@ -30,6 +30,7 @@ const CATEGORY_TABS: Array<{ id: CategoryFilter; label: string }> = [
   { id: "principle", label: "原理类" },
   { id: "engineering", label: "工程类" },
   { id: "project", label: "项目深挖类" },
+  { id: "ultimate", label: "终极面试" },
 ];
 
 const DIFFICULTY_OPTIONS: Array<{ id: DifficultyFilter; label: string }> = [

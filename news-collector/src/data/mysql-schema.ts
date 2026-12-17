@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS interview_questions (
   UNIQUE KEY interview_slug_uq (slug),
   KEY interview_category_sort_idx (category, sort_order),
   FULLTEXT KEY interview_search_idx (question, category_label),
-  CONSTRAINT interview_category_chk CHECK (category IN ('principle', 'engineering', 'project'))
+  CONSTRAINT interview_category_chk CHECK (category IN ('principle', 'engineering', 'project', 'ultimate'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS glossary_terms (

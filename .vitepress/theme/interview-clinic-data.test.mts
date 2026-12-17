@@ -53,6 +53,20 @@ test("normalizeInterviewQuestionRow：旧远端行缺少难度时使用稳定默
   assert.equal(question.difficultyLabel, "中等");
 });
 
+test("normalizeInterviewQuestionRow：支持 ultimate（终极面试）分类", () => {
+  const question = normalizeInterviewQuestionRow({
+    slug: "notion-ultimate-interview-sample",
+    category: "ultimate",
+    question: "Notion 终极面试样例",
+    metadata: {},
+  });
+
+  assert.equal(question.category, "ultimate");
+  assert.equal(question.categoryLabel, "终极面试");
+  assert.equal(question.difficulty, "complex");
+  assert.equal(question.difficultyLabel, "复杂");
+});
+
 test("loadInterviewClinicData：缺少 Content API 配置时回退本地 bundle", async () => {
   clearContentApiConfig();
 

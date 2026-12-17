@@ -59,6 +59,7 @@ const CATEGORY_LABELS: Record<InterviewQuestionCategory, string> = {
   principle: "原理类",
   engineering: "工程类",
   project: "项目深挖类",
+  ultimate: "终极面试",
 };
 
 const DIFFICULTY_LABELS: Record<InterviewQuestionDifficulty, string> = {
@@ -233,7 +234,7 @@ function metadataValue(value: unknown): InterviewQuestionMetadata {
 }
 
 function categoryValue(value: unknown): InterviewQuestionCategory {
-  if (value === "principle" || value === "engineering" || value === "project") return value;
+  if (value === "principle" || value === "engineering" || value === "project" || value === "ultimate") return value;
   return "principle";
 }
 
@@ -249,6 +250,6 @@ function difficultyValue(value: unknown): InterviewQuestionDifficulty | undefine
 
 function defaultDifficultyForCategory(category: InterviewQuestionCategory): InterviewQuestionDifficulty {
   if (category === "principle") return "simple";
-  if (category === "project") return "complex";
+  if (category === "project" || category === "ultimate") return "complex";
   return "medium";
 }

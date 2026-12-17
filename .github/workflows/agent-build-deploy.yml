@@ -99,6 +99,7 @@ jobs:
           pnpm content:migrate:mysql:typecheck
           pnpm content:migrate:mysql:test
           npx tsx --test knowledge-graph/data/interview-questions.test.mts
+          npx tsx --test .vitepress/theme/interview-clinic-filter.test.mts .vitepress/theme/interview-clinic-data.test.mts .vitepress/theme/interview-article-detail.test.mts
           npx tsx knowledge-graph/data/visuals.test.mts
           npx tsx knowledge-graph/generate.test.mts
           pnpm agent:trends:test
@@ -157,6 +158,7 @@ jobs:
           archive="${RUNNER_TEMP}/agent-build-site-${GITHUB_SHA}.tgz"
           tar -czf "${archive}" .vitepress/dist
           test -s supabase/seed/interview_questions.sql
+          test -s supabase/migrations/20261217120000_add_interview_ultimate_category.sql
           expected_seed_rows="$(sed -n 's/^-- Rows: \([0-9][0-9]*\).*/\1/p' supabase/seed/interview_questions.sql | head -n 1 | tr -d '\r')"
           test -n "${expected_seed_rows}"
           echo "ARCHIVE=${archive}" >> "$GITHUB_ENV"
@@ -164,6 +166,8 @@ jobs:
           echo "REMOTE_RELEASE=${RELEASE_ROOT}/agent-build-site-${GITHUB_SHA}" >> "$GITHUB_ENV"
           echo "INTERVIEW_SEED_FILE=supabase/seed/interview_questions.sql" >> "$GITHUB_ENV"
           echo "REMOTE_INTERVIEW_SEED=/tmp/agent-build-interview-seed-${GITHUB_SHA}.sql" >> "$GITHUB_ENV"
+          echo "INTERVIEW_CATEGORY_MIGRATION_FILE=supabase/migrations/20261217120000_add_interview_ultimate_category.sql" >> "$GITHUB_ENV"
+          echo "REMOTE_INTERVIEW_CATEGORY_MIGRATION=/tmp/agent-build-interview-category-migration-${GITHUB_SHA}.sql" >> "$GITHUB_ENV"
           echo "EXPECTED_SEED_ROWS=${expected_seed_rows}" >> "$GITHUB_ENV"
 
       - name: Configure SSH
@@ -230,20 +234,31 @@ jobs:
         run: |
           set -euo pipefail
           scp -i ~/.ssh/agent_build_deploy_key -o BatchMode=yes \
+            "${INTERVIEW_CATEGORY_MIGRATION_FILE}" \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_INTERVIEW_CATEGORY_MIGRATION}"
+          scp -i ~/.ssh/agent_build_deploy_key -o BatchMode=yes \
             "${INTERVIEW_SEED_FILE}" \
             "${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_INTERVIEW_SEED}"
           ssh -i ~/.ssh/agent_build_deploy_key -o BatchMode=yes \
             "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "REMOTE_INTERVIEW_SEED='${REMOTE_INTERVIEW_SEED}' PG_CONTAINER='${PG_CONTAINER}' PG_DATABASE='${PG_DATABASE}' PG_WRITER_USER='${PG_WRITER_USER}' EXPECTED_SEED_ROWS='${EXPECTED_SEED_ROWS}' bash -s" <<'PG_SYNC_SCRIPT'
+            "REMOTE_INTERVIEW_CATEGORY_MIGRATION='${REMOTE_INTERVIEW_CATEGORY_MIGRATION}' REMOTE_INTERVIEW_SEED='${REMOTE_INTERVIEW_SEED}' PG_CONTAINER='${PG_CONTAINER}' PG_DATABASE='${PG_DATABASE}' PG_WRITER_USER='${PG_WRITER_USER}' EXPECTED_SEED_ROWS='${EXPECTED_SEED_ROWS}' bash -s" <<'PG_SYNC_SCRIPT'
           set -euo pipefail
-          trap 'rm -f "${REMOTE_INTERVIEW_SEED}"' EXIT
+          trap 'rm -f "${REMOTE_INTERVIEW_SEED}" "${REMOTE_INTERVIEW_CATEGORY_MIGRATION}"' EXIT
 
+          test -s "${REMOTE_INTERVIEW_CATEGORY_MIGRATION}"
           test -s "${REMOTE_INTERVIEW_SEED}"
           running="$(docker inspect -f '{{.State.Running}}' "${PG_CONTAINER}" 2>/dev/null || true)"
           if [ "${running}" != "true" ]; then
             echo "ERROR: PostgreSQL container '${PG_CONTAINER}' is not running (state=${running:-missing})" >&2
             exit 1
           fi
+
+          # Idempotently widen public.interview_questions category CHECK constraint to include 'ultimate' (终极面试).
+          docker exec -i "${PG_CONTAINER}" sh -eu -c '
+            test -s /run/secrets/postgres_admin_password
+            PGPASSWORD="$(cat /run/secrets/postgres_admin_password)" \
+              psql -h 127.0.0.1 -U postgres -d "$1" -v ON_ERROR_STOP=1 --single-transaction -f -
+          ' _ "${PG_DATABASE}" < "${REMOTE_INTERVIEW_CATEGORY_MIGRATION}"
 
           # Pure idempotent upsert (ON CONFLICT (slug) DO UPDATE); preserves rows written by codefather-interview-sync.
           docker exec -i "${PG_CONTAINER}" sh -eu -c '
@@ -257,8 +272,15 @@ jobs:
               psql -h 127.0.0.1 -U "$1" -d "$2" -At -v ON_ERROR_STOP=1 \
               -c "SELECT count(*) FROM public.interview_questions;"
           ' _ "${PG_WRITER_USER}" "${PG_DATABASE}")"
+          pg_check_def="$(docker exec "${PG_CONTAINER}" sh -eu -c '
+            PGPASSWORD="$(cat /run/secrets/agent_build_writer_password)" \
+              psql -h 127.0.0.1 -U "$1" -d "$2" -At -v ON_ERROR_STOP=1 \
+              -c "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = '\''public.interview_questions'\''::regclass AND conname = '\''interview_questions_category_check'\'';"
+          ' _ "${PG_WRITER_USER}" "${PG_DATABASE}")"
           echo "PG_INTERVIEW_QUESTIONS_COUNT=${pg_count} (seed_rows=${EXPECTED_SEED_ROWS})"
+          echo "PG_INTERVIEW_CATEGORY_CHECK=${pg_check_def}"
           test "${pg_count}" -ge "${EXPECTED_SEED_ROWS}"
+          printf '%s' "${pg_check_def}" | grep -q "ultimate"
           PG_SYNC_SCRIPT
 
       - name: Verify production

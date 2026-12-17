@@ -39,6 +39,7 @@ const rows = INTERVIEW_QUESTIONS.map((question) => {
     rationale: question.rationale ?? null,
     plainTextDescription: question.summaryExcerpt ?? null,
     faqList: question.faqList ?? null,
+    ...(question.contentMarkdown ? { contentMarkdown: question.contentMarkdown } : {}),
   };
   return [
     sqlString(question.id),

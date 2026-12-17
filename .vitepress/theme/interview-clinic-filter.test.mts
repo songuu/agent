@@ -67,6 +67,14 @@ test("categoryCounts 含总量", () => {
   assert.equal(counts.principle, 2);
   assert.equal(counts.engineering, 1);
   assert.equal(counts.project, 1);
+  assert.equal(counts.ultimate, 0);
+
+  const withUltimate: InterviewQuestion[] = [
+    ...sample,
+    q("u", "ultimate", ["19"], "complex"),
+  ];
+  assert.equal(categoryCounts(withUltimate).ultimate, 1);
+  assert.deepEqual(filterQuestions(withUltimate, "ultimate", "all").map((item) => item.id), ["u"]);
 });
 
 test("difficultyCounts 含总量与三级难度", () => {

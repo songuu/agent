@@ -10,7 +10,7 @@
 // - 本模块刻意不 import graph.ts：面试题不是文章，且前沿文章管道正被并行会话改写，
 //   解耦可避免共享文件碰撞。relatedChapters 仅作字符串标签。
 
-export type InterviewQuestionCategory = "principle" | "engineering" | "project";
+export type InterviewQuestionCategory = "principle" | "engineering" | "project" | "ultimate";
 export type InterviewQuestionDifficulty = "simple" | "medium" | "complex";
 
 export interface InterviewQuestion {
@@ -33,6 +33,7 @@ export interface InterviewQuestion {
   confidence?: "high" | "medium" | "low";
   rationale?: string;
   summaryExcerpt?: string;
+  contentMarkdown?: string;
   faqList?: Array<{ question: string; answer: string }>;
 }
 
@@ -40,6 +41,7 @@ const CATEGORY_LABELS: Record<InterviewQuestionCategory, string> = {
   principle: "原理类",
   engineering: "工程类",
   project: "项目深挖类",
+  ultimate: "终极面试",
 };
 
 const COLLECTED_DATE = "2026-08-27";
@@ -51,11 +53,15 @@ interface RawInterviewQuestion {
   difficulty?: InterviewQuestionDifficulty;
   question: string;
   relatedChapters: string[];
+  answerSource?: string;
+  collectedDate?: string;
+  collectedAt?: string;
   sourceTitles?: string[];
   sourceUrls?: string[];
   confidence?: "high" | "medium" | "low";
   rationale?: string;
   summaryExcerpt?: string;
+  contentMarkdown?: string;
 }
 
 const DIFFICULTY_LABELS: Record<InterviewQuestionDifficulty, string> = {
@@ -71,6 +77,7 @@ const CATEGORY_DEFAULT_DIFFICULTY: Record<
   principle: "simple",
   engineering: "medium",
   project: "complex",
+  ultimate: "complex",
 };
 
 // 题干与 docs/career-guide.md 第四节保持一致（去掉「（→ 章节）」括注，章节关系由 relatedChapters 承载）。
@@ -4537,11 +4544,15 @@ function questionTags(raw: RawInterviewQuestion): string[] {
   return [...tags];
 }
 
+// 从 Notion Agent 目录每日同步过来的「终极面试」专题文章。
+const ULTIMATE_AGENT_QUESTIONS: RawInterviewQuestion[] = [];
+
 const ALL_RAW_QUESTIONS = [
   ...RAW_QUESTIONS,
   ...SIMPLE_AGENT_QUESTIONS,
   ...MEDIUM_AGENT_QUESTIONS,
   ...COMPLEX_AGENT_QUESTIONS,
+  ...ULTIMATE_AGENT_QUESTIONS,
 ];
 
 export const INTERVIEW_QUESTIONS: InterviewQuestion[] = ALL_RAW_QUESTIONS.map((raw, index) => ({
@@ -4556,9 +4567,11 @@ export const INTERVIEW_QUESTIONS: InterviewQuestion[] = ALL_RAW_QUESTIONS.map((r
     ],
   question: raw.question,
   relatedChapters: raw.relatedChapters,
-  answerSource: buildAnswerSource(raw.relatedChapters),
-  collectedDate: COLLECTED_DATE,
-  collectedAt: COLLECTED_AT,
+  answerSource: raw.answerSource ?? buildAnswerSource(raw.relatedChapters),
+  collectedDate: raw.collectedDate ?? COLLECTED_DATE,
+  collectedAt:
+    raw.collectedAt ??
+    (raw.collectedDate ? `${raw.collectedDate}T10:00:00+08:00` : COLLECTED_AT),
   sortOrder: index + 1,
   tags: questionTags(raw),
   sourceTitles: raw.sourceTitles ?? [],
@@ -4567,6 +4580,7 @@ export const INTERVIEW_QUESTIONS: InterviewQuestion[] = ALL_RAW_QUESTIONS.map((r
   rationale: raw.rationale,
   summaryExcerpt:
     raw.summaryExcerpt ?? LOCAL_ANSWER_SUMMARIES[raw.slug] ?? raw.rationale,
+  ...(raw.contentMarkdown ? { contentMarkdown: raw.contentMarkdown } : {}),
 }));
 
 // 身份完整性：slug 必须唯一（它是 Supabase upsert 的 on-conflict 目标）。

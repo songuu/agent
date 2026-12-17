@@ -39,6 +39,7 @@ export function categoryCounts(
     principle: 0,
     engineering: 0,
     project: 0,
+    ultimate: 0,
   };
   for (const question of questions) counts[question.category] += 1;
   return counts;
