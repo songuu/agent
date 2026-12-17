@@ -40,7 +40,8 @@ jobs:
           set -euo pipefail
           echo "DEPLOY_HOST=${DEPLOY_HOST:-47.253.230.197}" >> "$GITHUB_ENV"
           echo "DEPLOY_USER=${DEPLOY_USER:-root}" >> "$GITHUB_ENV"
-          echo "DOMAIN=${DOMAIN:-songuu.top}" >> "$GITHUB_ENV"
+          echo "LOOPBACK_HOST=${DOMAIN:-songuu.top}" >> "$GITHUB_ENV"
+          echo "DOMAIN=${DOMAIN:-us.songuu.top}" >> "$GITHUB_ENV"
           echo "RELEASE_ROOT=/opt/agent-build/releases" >> "$GITHUB_ENV"
           echo "CURRENT_LINK=/opt/agent-build/current" >> "$GITHUB_ENV"
           echo "BASE_PATH=/agent-build/" >> "$GITHUB_ENV"
@@ -266,7 +267,7 @@ jobs:
           # 1) 远端 loopback：绕过公网 DNS，确认 nginx Host/path 能读到 current symlink 指向的新静态站与 Content API。
           ssh -i ~/.ssh/agent_build_deploy_key -o BatchMode=yes \
             "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "DOMAIN='${DOMAIN}' BASE_PATH='${BASE_PATH}' VERIFY_SCHEME='${VERIFY_SCHEME}' EXPECTED_SEED_ROWS='${EXPECTED_SEED_ROWS}' bash -s" <<'VERIFY_SCRIPT'
+            "LOOPBACK_HOST='${LOOPBACK_HOST}' BASE_PATH='${BASE_PATH}' VERIFY_SCHEME='${VERIFY_SCHEME}' EXPECTED_SEED_ROWS='${EXPECTED_SEED_ROWS}' bash -s" <<'VERIFY_SCRIPT'
           set -euo pipefail
           paths=(
             ""
@@ -276,15 +277,15 @@ jobs:
             "interview/"
           )
           for path in "${paths[@]}"; do
-            code="$(curl -sk -o /dev/null -w '%{http_code}' -H "Host:${DOMAIN}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}${path}")"
+            code="$(curl -sk -o /dev/null -w '%{http_code}' -H "Host:${LOOPBACK_HOST}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}${path}")"
             echo "loopback ${BASE_PATH}${path} -> ${code}"
             test "${code}" = "200"
           done
-          loop_scene="$(curl -sk -H "Host:${DOMAIN}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}lessons/04-the-agent-loop/" | grep -c concept-visual-canvas--loop || true)"
+          loop_scene="$(curl -sk -H "Host:${LOOPBACK_HOST}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}lessons/04-the-agent-loop/" | grep -c concept-visual-canvas--loop || true)"
           echo "loop_scene=${loop_scene}"
           test "${loop_scene}" != "0"
 
-          interviews_api_body="$(curl -sk --fail -H "Host:${DOMAIN}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}api/content/v1/interviews?fields=slug&limit=1&count=exact")"
+          interviews_api_body="$(curl -sk --fail -H "Host:${LOOPBACK_HOST}" "${VERIFY_SCHEME}://127.0.0.1${BASE_PATH}api/content/v1/interviews?fields=slug&limit=1&count=exact")"
           printf '%s' "${interviews_api_body}" | node -e '
             const expectedMin = Number(process.argv[1]);
             const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
