@@ -4547,6 +4547,182 @@ function questionTags(raw: RawInterviewQuestion): string[] {
 // 从 Notion Agent 目录每日同步过来的「终极面试」专题文章。
 const ULTIMATE_AGENT_QUESTIONS: RawInterviewQuestion[] = [
   {
+    slug: "notion-ultimate-2026-12-17-q1-memory-versioning",
+    category: "ultimate",
+    difficulty: "complex",
+    question: "用户上周刚把报销规则改成了新标准，但向量记忆库里还存着过去半年的旧规则切片，Agent 检索时新旧全召回直接精神分裂，工程上怎么让新事实秒级快速覆盖旧记忆？",
+    relatedChapters: ["07","08","09"],
+    answerSource: "Notion Agent 终极面试（2026-12-17）",
+    collectedDate: "2026-12-17",
+    collectedAt: "2026-12-17T10:00:00+08:00",
+    sourceTitles: ["Notion Agent 终极面试（2026-12-17）","X 原文讨论帖（@zcswl7961）"],
+    sourceUrls: ["https://app.notion.com/p/43975ad64225811ebea1e768529fcbf7","https://x.com/zcswl7961/status/2133340143012458998"],
+    confidence: "high",
+    rationale: "本题来自 Notion Agent 2026-12-17 终极面试文章：报销规则改成新标准后，向量记忆库仍召回旧规则切片，怎么让新事实秒级覆盖旧记忆。",
+    summaryExcerpt: "核心是不要指望向量相似度自己区分新旧，而是给记忆切片加上版本、生效时间和失效标记等元数据，检索时先按当前生效版本过滤再排序。写入侧在规则变更时把旧版标记失效或归档（保留给审计），必要时用版本快照或索引切换保证检索视图一致，避免新旧混召。",
+    contentMarkdown: `## 题目背景与核心诉求
+- 业务模块：上下文与记忆
+- 题目原文：面试官：用户上周刚把报销规则改成了新标准，但向量记忆库里还存着过去半年的旧规则切片，Agent 检索时新旧全召回直接精神分裂，工程上怎么让新事实秒级快速覆盖旧记忆？
+- 发布时间：2026-12-17 07:15（北京时间）
+- 互动数据：浏览数 2395，收藏数 11（抓取于 2026-12-17 23:48 北京时间）
+- 原始链接：https://x.com/zcswl7961/status/2133340143012458998
+
+## 作者观点与解题主线
+抓取时未发现作者在该帖下的补充回答。
+
+## 业内实践与讨论观点
+- @AasenVS：先切生效版本，旧规则留着查历史。 [https://x.com/AasenVS/status/2133341189080514957](https://x.com/AasenVS/status/2133341189080514957)
+- @limulus6：给切片打生效时间，检索前先按时间段过滤掉旧的。 [https://x.com/limulus6/status/2133356220572688886](https://x.com/limulus6/status/2133356220572688886)
+- @uralzayets：参考 MySQL 事务，改规则时用版本快照，确认变更并提交后才刷新向量库和记忆；提交前 Agent 访问历史数据，提交后访问新数据。 [https://x.com/uralzayets/status/2133377065667961184](https://x.com/uralzayets/status/2133377065667961184)
+- @Honr7ka：规则变更可以先让检索只认当前生效的版本，旧版本继续留给审计；再拿一个过去答对、现在答案变了的问题验收。 [https://x.com/Honr7ka/status/2133399770597400614](https://x.com/Honr7ka/status/2133399770597400614)
+- @wy_ones：给每条规则记版本和生效时间，新版一写入就把旧版标失效，检索时先过滤掉，不让模型自己挑。 [https://x.com/wy_ones/status/2133435245584396448](https://x.com/wy_ones/status/2133435245584396448)
+- @Rk1ngggg：旧切片不归档，模型检索迟早乱套。 [https://x.com/Rk1ngggg/status/2133447251032973762](https://x.com/Rk1ngggg/status/2133447251032973762)
+- @kevinlh678：入库时就给切片打上生效时间和版本，检索后先按版本过滤再排序，不指望模型自己分新旧；并提出是删掉旧切片还是留着做历史追溯的问题。 [https://x.com/kevinlh678/status/2133525513193115895](https://x.com/kevinlh678/status/2133525513193115895)
+
+## 生产落地与架构归纳
+核心是不要指望向量相似度自己区分新旧，而是给记忆切片加上版本、生效时间和失效标记等元数据，检索时先按当前生效版本过滤再排序。写入侧在规则变更时把旧版标记失效或归档（保留给审计），必要时用版本快照或索引切换保证检索视图一致，避免新旧混召。最后用「过去答对、现在答案变了」的用例验收覆盖是否生效。`,
+  },
+  {
+    slug: "notion-ultimate-2026-12-17-q2-mcp-schema-drift",
+    category: "ultimate",
+    difficulty: "complex",
+    question: "上游业务升级把 MCP 工具的返回字段悄悄改了名，模型没报错却开始瞎猜参数，怎么在网关层第一时间拦住？",
+    relatedChapters: ["02","06","12","16"],
+    answerSource: "Notion Agent 终极面试（2026-12-17）",
+    collectedDate: "2026-12-17",
+    collectedAt: "2026-12-17T10:00:00+08:00",
+    sourceTitles: ["Notion Agent 终极面试（2026-12-17）","X 原文讨论帖（@zcswl7961）"],
+    sourceUrls: ["https://app.notion.com/p/43975ad64225811ebea1e768529fcbf7","https://x.com/zcswl7961/status/2133391229307990465"],
+    confidence: "high",
+    rationale: "本题来自 Notion Agent 2026-12-17 终极面试文章：上游把 MCP 工具返回字段悄悄改名，模型没报错却开始瞎猜参数，网关层怎么第一时间拦住。",
+    summaryExcerpt: "答题思路是在网关层对工具返回做严格的契约校验（按约定 Schema 或必填字段校验，也可与上一版本 Schema 或哈希对比），不兼容就拦截、报警，不把半截或变形结果交给模型。再补充契约版本管理和上游变更通知，让字段改名在进入模型之前就被发现。",
+    contentMarkdown: `## 题目背景与核心诉求
+- 业务模块：工具调用参数与路由
+- 题目原文：面试官：上游业务升级把 MCP 工具的返回字段悄悄改了名，模型没报错却开始瞎猜参数，怎么在网关层第一时间拦住？
+- 发布时间：2026-12-17 10:38（北京时间）
+- 互动数据：浏览数 2074，收藏数 5（抓取于 2026-12-17 23:48 北京时间）
+- 原始链接：https://x.com/zcswl7961/status/2133391229307990465
+
+## 作者观点与解题主线
+抓取时未发现作者在该帖下的补充回答。
+
+## 业内实践与讨论观点
+- @novasky20281160：先做返回值校验。 [https://x.com/novasky20281160/status/2133392233877704970](https://x.com/novasky20281160/status/2133392233877704970)
+- @limulus6：网关拿上次的 schema 对比一下，差一个字符就打回。 [https://x.com/limulus6/status/2133403684277199139](https://x.com/limulus6/status/2133403684277199139)
+- @taiyanghere：这种静默改名比直接报错还麻烦；网关先按约定结构验一遍，对不上就拦下，别让模型自己猜。 [https://x.com/taiyanghere/status/2133415489716232584](https://x.com/taiyanghere/status/2133415489716232584)
+- @Honr7ka：可以拿一个必填字段做契约校验，比如旧版必须带 orderId，上游改成 id，网关就把响应标成结构不兼容，不往模型那里传半截结果。 [https://x.com/Honr7ka/status/2133430882912641396](https://x.com/Honr7ka/status/2133430882912641396)
+- @winnerineast：MCP 调用需要 SHA-256，如果返回不对直接代码拦截，都不给模型乱猜的机会。 [https://x.com/winnerineast/status/2133493888623255605](https://x.com/winnerineast/status/2133493888623255605)
+- @LBaoheng24070：网关先把返回结构校验一遍，对不上直接拦下报警，别让模型自己瞎猜。 [https://x.com/LBaoheng24070/status/2133585128333234243](https://x.com/LBaoheng24070/status/2133585128333234243)
+
+## 生产落地与架构归纳
+这是典型的「静默契约破坏」：调用成功、没有报错，但返回结构已变，模型只能猜。答题思路是在网关层对工具返回做契约校验（按约定 Schema 或必填字段校验，也可与上一版本 Schema 或哈希对比），不兼容就拦截、报警，不把半截或变形结果交给模型。再补充契约版本管理和上游变更通知，让字段改名在进入模型之前就被发现。`,
+  },
+  {
+    slug: "notion-ultimate-2026-12-17-q3-pseudo-project-signals",
+    category: "ultimate",
+    difficulty: "complex",
+    question: "AI 工程岗位面试中，技术面试官一票否决的三个“伪项目信号”是什么，分别对应哪些生产深水区追问？",
+    relatedChapters: ["08","11","14","16"],
+    answerSource: "Notion Agent 终极面试（2026-12-17）",
+    collectedDate: "2026-12-17",
+    collectedAt: "2026-12-17T10:00:00+08:00",
+    sourceTitles: ["Notion Agent 终极面试（2026-12-17）","X 原文讨论帖（@zcswl7961）"],
+    sourceUrls: ["https://app.notion.com/p/43975ad64225811ebea1e768529fcbf7","https://x.com/zcswl7961/status/2133400542454108662"],
+    confidence: "high",
+    rationale: "本题来自 Notion Agent 2026-12-17 终极面试文章：拆简历时总结的三个「伪项目信号」，以及对应的追问。",
+    summaryExcerpt: "三问分别对应权限回收后的数据失效、多智能体证据冲突与循环控制、成本与延迟预算。答题要点：权限变更同步到向量索引、历史上下文与语义缓存三处；多 Agent 结论冲突做证据溯源与轮次熔断；推理成本设单任务硬上限并监控 P99 延迟与单位成本。",
+    contentMarkdown: `## 题目背景与核心诉求
+- 业务模块：简历追问与架构判断
+- 题目原文：这周我继续拆了几份想转 AI 工程岗的简历，其中也有完全跨行转的，发现三个最容易被技术面试官一票否决的“伪项目信号”：
+1. 只写“基于 LangChain 搭建企业知识库问答”，一问员工权限被回收后，如何防止 Agent 从向量索引、历史上下文和语义缓存中继续获取敏感数据，直接卡壳。
+2. 只写“实现多智能体协同调研”，一问两个子 Agent 基于不同证据得出相反结论，怎么做证据溯源、冲突仲裁，以及如何避免陷入无限反思循环，完全没概念。
+3. 只写“接入推理大模型提升准确率”，一问单任务 Token 预算怎么硬熔断、端到端 P99 延迟多少、每个成功任务的实际成本是多少，完全答不上来。
+把“用了什么框架”换成“扛住了什么生产异常”，你的简历立马从海投池里跳出来。
+- 发布时间：2026-12-17 11:15（北京时间）
+- 互动数据：浏览数 1000，收藏数 11（抓取于 2026-12-17 23:48 北京时间）
+- 原始链接：https://x.com/zcswl7961/status/2133400542454108662
+
+## 作者观点与解题主线
+抓取时未发现作者在该帖下的补充回答。
+
+## 业内实践与讨论观点
+- @LilSnailAI：权限回收后还要防住向量索引和历史上下文。 [https://x.com/LilSnailAI/status/2133401607924842614](https://x.com/LilSnailAI/status/2133401607924842614)
+- @limulus6：按“扛住了什么”写简历，面试官就会追着问细节了。 [https://x.com/limulus6/status/2133401713617117347](https://x.com/limulus6/status/2133401713617117347)
+- @taiyanghere：只写用了什么框架，却说不清权限、失败兜底和取舍，面试官很难判断你真正做过什么。 [https://x.com/taiyanghere/status/2133405700638523803](https://x.com/taiyanghere/status/2133405700638523803)
+- @feixingdehelanr：向量索引、上下文、语义缓存是三个独立失效点，只讲框架等于没讲架构。 [https://x.com/feixingdehelanr/status/2133412916967903326](https://x.com/feixingdehelanr/status/2133412916967903326)
+
+## 生产落地与架构归纳
+三问分别对应权限回收后的数据失效、多智能体证据冲突与循环控制、成本与延迟预算。答题可按失效点拆开：权限变更要同步到向量索引、历史上下文和语义缓存三处；子智能体结论冲突要能溯源到证据并有仲裁规则和反思轮次上限；推理成本要有单任务 Token 硬熔断，并能给出 P99 延迟和单次成功任务成本。简历表述上用「扛住了什么生产异常」替代「用了什么框架」。`,
+  },
+  {
+    slug: "notion-ultimate-2026-12-17-q4-reasoning-early-fallback",
+    category: "ultimate",
+    difficulty: "complex",
+    question: "企业报销 Agent 检索出两条冲突制度导致推理模型大量烧 Token，在拿不到完整思维链的情况下，除了设置 Token 硬上限，怎么提前识别无效推理并触发降级或人工接管？",
+    relatedChapters: ["09","13","14","15"],
+    answerSource: "Notion Agent 终极面试（2026-12-17）",
+    collectedDate: "2026-12-17",
+    collectedAt: "2026-12-17T10:00:00+08:00",
+    sourceTitles: ["Notion Agent 终极面试（2026-12-17）","X 原文讨论帖（@zcswl7961）"],
+    sourceUrls: ["https://app.notion.com/p/43975ad64225811ebea1e768529fcbf7","https://x.com/zcswl7961/status/2133479455259767292"],
+    confidence: "high",
+    rationale: "本题来自 Notion Agent 2026-12-17 终极面试文章：检索出两条冲突制度、推理烧掉大量 Token，拿不到完整思维链时怎么提前识别无效推理并降级。",
+    summaryExcerpt: "工程上可借助外部可观测信号建立两道防线：第一道前移到检索阶段，做结构化冲突检测，无法用版本或规则仲裁时带原文出处直接转人工；第二道在过程监控中按计划节点跟踪耗时与 Token 增量，若连续多轮无新证据且原地打转则提前熔断降级。",
+    contentMarkdown: `## 题目背景与核心诉求
+- 业务模块：可观测评测与降级
+- 题目原文：面试官：企业报销 Agent 检索出了两条互相冲突的制度，推理模型烧了三万 Reasoning Token，最后还是建议转人工。在拿不到模型完整思维链的情况下，除了设置 Token 硬上限，你怎么提前识别无效推理，并触发降级或人工接管？
+- 发布时间：2026-12-17 16:28（北京时间）
+- 互动数据：浏览数 765，收藏数 3（抓取于 2026-12-17 23:48 北京时间）
+- 原始链接：https://x.com/zcswl7961/status/2133479455259767292
+
+## 作者观点与解题主线
+抓取时未发现作者在该帖下的补充回答。
+
+## 业内实践与讨论观点
+- @aChow_hz：检索层先判制度冲突，规则打架直接转人工，别喂推理模型硬烧。 [https://x.com/aChow_hz/status/2133479747900543108](https://x.com/aChow_hz/status/2133479747900543108)
+- @uralzayets：基于 planner 模式先生成计划（类似 DAG），每到一个节点监控该节点耗时或设置 Token 阈值，不满足条件就中断推理、结束对话、转人工。 [https://x.com/uralzayets/status/2133481926350766496](https://x.com/uralzayets/status/2133481926350766496)
+- @taiyanghere：还可以看增量：连续几轮检索和工具调用都没带来新证据，只是在原地打转，就该触发降级，不必等烧完。 [https://x.com/taiyanghere/status/2133482501255618627](https://x.com/taiyanghere/status/2133482501255618627)
+- @littlekenji1953：把冲突识别前移到推理之前：检索结果先过一层结构化校验，同一事项出现两条制度时，比生效日期、适用范围和版本优先级，能用规则裁决的就不让模型纠结；裁决不了就直接带着两条原文转人工。 [https://x.com/littlekenji1953/status/2133485757641986286](https://x.com/littlekenji1953/status/2133485757641986286)
+- @wy_ones：制度自己在打架，想再久也没用；检索出冲突那一步就该喊人了。 [https://x.com/wy_ones/status/2133489984363708744](https://x.com/wy_ones/status/2133489984363708744)
+- @Honr7ka：可以在检索阶段就分流，比如两条制度都写自己有效、同一笔差旅却给了不同上限，界面直接把两段和出处摆出来交给人确认。 [https://x.com/Honr7ka/status/2133491722374316225](https://x.com/Honr7ka/status/2133491722374316225)
+
+## 生产落地与架构归纳
+既然拿不到完整思维链，就用外部可观测信号判断推理是否有效。第一道是前移到检索阶段：对检索结果做结构化冲突检测，能按生效日期、适用范围、版本优先级裁决的用规则裁决，裁决不了就带原文和出处转人工。第二道是过程监控：按计划节点看耗时和 Token 消耗，并观察连续几轮是否带来新证据，原地打转就提前降级，而不是只靠 Token 硬上限。`,
+  },
+  {
+    slug: "notion-ultimate-2026-12-17-q5-shadow-mode-simulation",
+    category: "ultimate",
+    difficulty: "complex",
+    question: "客户不敢让 Agent 直接改 ERP 订单要求先跑两周影子模式，但不真写入后续步骤就拿不到新单号，多步链路怎么演练？",
+    relatedChapters: ["05","16","18"],
+    answerSource: "Notion Agent 终极面试（2026-12-17）",
+    collectedDate: "2026-12-17",
+    collectedAt: "2026-12-17T10:00:00+08:00",
+    sourceTitles: ["Notion Agent 终极面试（2026-12-17）","X 原文讨论帖（@zcswl7961）"],
+    sourceUrls: ["https://app.notion.com/p/43975ad64225811ebea1e768529fcbf7","https://x.com/zcswl7961/status/2133544740964401290"],
+    confidence: "high",
+    rationale: "本题来自 Notion Agent 2026-12-17 终极面试文章：客户要求先跑两周影子模式，不真写入就拿不到新单号，多步链路怎么演练。",
+    summaryExcerpt: "关键是在写操作拦截层将写入路由到影子表或沙箱生成带标记的虚拟单号，并维持稳定映射透传影子上下文继续执行后续查询与演练。同时落盘记录每一步预期写入和幂等键，演练结束后把影子单与人工单进行字段级 Diff 对账。",
+    contentMarkdown: `## 题目背景与核心诉求
+- 业务模块：幂等与一致性
+- 题目原文：面试官：客户不敢让 Agent 直接改 ERP 订单，要求先跑两周影子模式，可不真写入后续步骤就拿不到新单号，多步链路怎么演练？
+- 发布时间：2026-12-17 20:48（北京时间）
+- 互动数据：浏览数 425，收藏数 3（抓取于 2026-12-17 23:48 北京时间）
+- 原始链接：https://x.com/zcswl7961/status/2133544740964401290
+
+## 作者观点与解题主线
+抓取时未发现作者在该帖下的补充回答。
+
+## 业内实践与讨论观点
+- @dlYWMo4TOWR1kKF（提问）：影子模式的多步链路确实难测，尤其是拿不到真实新单号；会先用隔离环境模拟写入，还是给下游准备替身接口？ [https://x.com/dlYWMo4TOWR1kKF/status/2133545006128619899](https://x.com/dlYWMo4TOWR1kKF/status/2133545006128619899)
+- @Sponge51522：做一层 Mock/Sandbox 拦截器，写操作路由到影子表或虚拟事务沙箱生成仿真单号，后续查询链路透传影子上下文，两周后直接对比影子单与人工单的字段 Diff。 [https://x.com/Sponge51522/status/2133546372364485087](https://x.com/Sponge51522/status/2133546372364485087)
+- @taiyanghere：给影子链路一套稳定的虚拟单号映射，再把每一步的预期写入和幂等键记下来；后续步骤能继续演练，最后也能逐项核对真实订单会变成什么样。 [https://x.com/taiyanghere/status/2133550121854046597](https://x.com/taiyanghere/status/2133550121854046597)
+- @wy_ones：影子模式里可以发个带标记的假单号往下传，后面几步照样能演。 [https://x.com/wy_ones/status/2133576766816239871](https://x.com/wy_ones/status/2133576766816239871)
+
+## 生产落地与架构归纳
+关键是让影子链路在不写生产库的前提下拿到可传递的「单号」。可在写操作前加拦截层，把写入路由到影子表或沙箱，生成带标记的虚拟单号，并维持虚拟单号与业务请求的稳定映射，后续步骤透传影子上下文继续执行。同时记录每一步的预期写入和幂等键，演练结束后把影子结果与人工处理结果做字段级对比。`,
+  },
+  {
     slug: "notion-ultimate-2026-12-16-q1-context-handoff",
     category: "ultimate",
     difficulty: "complex",
