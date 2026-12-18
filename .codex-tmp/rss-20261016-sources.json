@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "manual-collection",
+      "title": "10 月 16 日手动补跑：70/71 个 RSS 来源成功",
+      "queries": [
+        {
+          "id": "systemd-journal",
+          "source": {
+            "label": "news-collector-daily.service 日志",
+            "files": [{ "label": "systemd journal: news-collector-daily.service" }],
+            "metricDefinitions": [{ "label": "来源成功数", "definition": "来源成功数是本次手动补跑报告中标记为成功的订阅源数量。" }],
+            "filters": ["北京时间 2026-10-16 15:13–15:24 的手动补跑"],
+            "caveats": ["服务退出码为 0 仍包含一个来源失败；stored 为写入操作数，不等于新插入行数。"],
+            "evidenceFlow": [{ "kind": "validation", "title": "核对来源明细", "detail": "日志包含 71 条来源明细，其中 70 条成功、1 条失败、0 条成功但返回 0 条目。" }]
+          },
+          "reportingPeriod": "2026-10-16 15:13–15:24 北京时间",
+          "columns": ["sources_ok", "sources_total", "zero_item_sources", "failed_source", "failure", "content_failed", "translation_failed", "stored", "table_rows"],
+          "rows": [{ "sources_ok": 70, "sources_total": 71, "zero_item_sources": 0, "failed_source": "venturebeat-ai", "failure": "HTTP 429 after 3 attempts", "content_failed": 1, "translation_failed": 1, "stored": 1053, "table_rows": 19608 }]
+        }
+      ]
+    },
+    {
+      "id": "news-items-quality",
+      "title": "news_items 数据结构检查未发现异常，今日 249 行",
+      "queries": [
+        {
+          "id": "read-only-audit",
+          "source": {
+            "label": "PostgreSQL public.news_items 只读核验",
+            "tables": [{ "name": "public.news_items" }],
+            "files": [{ "label": "dq.mjs" }],
+            "sql": "SELECT id::text,external_id,source_key,source_name,source_kind,title,url,ecosystem_layer,ecosystem_layer_label,lang,content_status,content_text,published_at,published_date::text,collected_at,collected_date::text,created_at,updated_at FROM public.news_items",
+            "metricDefinitions": [{ "label": "今日行数", "definition": "今日行数是 collected_date 为北京时间 2026-10-16 的 news_items 行数。" }],
+            "caveats": ["今日行数是补跑结束后的快照，可能包含当天较早写入的数据；不能单独视为本轮新增行数。"],
+            "evidenceFlow": [{ "kind": "validation", "title": "逐行规则检查", "detail": "只读事务中检查 ID/URL 重复、规范化 URL 的 SHA-256 外部 ID、必填字段、URL 格式、收集与发布日期、正文状态和时间先后顺序，异常计数均为 0。" }]
+          },
+          "reportingPeriod": "2026-10-16 北京时间",
+          "columns": ["total_rows", "today_rows", "today_sources", "fetched", "empty", "failed", "not_fetched", "anomalies"],
+          "rows": [{ "total_rows": 19608, "today_rows": 249, "today_sources": 42, "fetched": 68, "empty": 28, "failed": 0, "not_fetched": 153, "anomalies": 0 }]
+        },
+        {
+          "id": "reader-and-constraints",
+          "source": {
+            "label": "PostgreSQL 权限与约束元数据",
+            "tables": [{ "name": "public.news_items" }],
+            "sql": "SELECT current_user AS role,current_setting('transaction_read_only') AS read_only,has_table_privilege(current_user,'public.news_items','SELECT') AS sel,has_table_privilege(current_user,'public.news_items','INSERT') AS ins,has_table_privilege(current_user,'public.news_items','UPDATE') AS upd,has_table_privilege(current_user,'public.news_items','DELETE') AS del,(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date::text AS today",
+            "evidenceFlow": [{ "kind": "validation", "title": "权限与约束", "detail": "agent_build_reader 在 READ ONLY 事务中可 SELECT、不可 INSERT/UPDATE/DELETE；主键和 external_id 唯一约束存在。" }]
+          },
+          "columns": ["role", "read_only", "select", "insert", "update", "delete"],
+          "rows": [{ "role": "agent_build_reader", "read_only": "on", "select": true, "insert": false, "update": false, "delete": false }]
+        },
+        {
+          "id": "table-constraints",
+          "source": {
+            "label": "PostgreSQL news_items 约束元数据",
+            "tables": [{ "name": "public.news_items" }],
+            "sql": "SELECT contype,pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='public.news_items'::regclass AND contype IN ('p','u')",
+            "evidenceFlow": [{ "kind": "validation", "title": "唯一性约束", "detail": "查询返回的约束包括主键和 external_id 唯一约束。" }]
+          },
+          "columns": ["primary_key", "external_id_unique"],
+          "rows": [{ "primary_key": true, "external_id_unique": true }]
+        }
+      ]
+    }
+  ]
+}
